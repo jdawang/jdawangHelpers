@@ -300,6 +300,8 @@ fetch_soda3 <- function(view_id, select, where, key_id, key_secret, page_size = 
       httr2::req_retry(max_tries = 3, backoff = \(i) 5) |>
       httr2::req_perform()
     page <- tibble::as_tibble(jsonlite::fromJSON(httr2::resp_body_string(resp)))
+    # Drop Socrata system columns (:id, :version, :@computed_region_*).
+    page <- page[, !startsWith(names(page), ":"), drop = FALSE]
     pages <- c(pages, list(page))
     if (nrow(page) < page_size) break
     offset <- offset + page_size
