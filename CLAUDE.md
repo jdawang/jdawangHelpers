@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Package overview
 
-`jdawangHelpers` is an R package of shared utilities for blog posts at jacobdawang.com. It covers Edmonton building permit processing, transit distance calculations, neighbourhood classification, ggplot2 themes, and GT table helpers.
+`jdawangHelpers` is an R package of shared utilities for blog posts at jacobdawang.com. It covers Edmonton building permit processing, transit distance calculations, neighbourhood classification, Edmonton Public Schools capacity data, ggplot2 themes, and GT table helpers.
 
 ## Common commands
 
@@ -39,11 +39,14 @@ bp |>
 
 ### Bundled datasets
 
-Two spatial datasets are bundled in `data/` (not in git for now):
+Three spatial datasets are bundled in `data/`:
 - `mature_neighbourhood` — City of Edmonton mature neighbourhood boundary polygon
 - `henday` — Anthony Henday Drive boundary polygon
+- `epsb_school_capacity_2025` — Edmonton Public Schools points with 2025-26 capacity/used/open seats and 2026-27 Growth Control Model level
 
-These are used as defaults in `add_edmonton_neighbourhood_type()`. Regenerate via `data-raw/mature_neighbourhood.R` and `data-raw/henday.R`.
+The first two are used as defaults in `add_edmonton_neighbourhood_type()`. Regenerate via `data-raw/mature_neighbourhood.R` and `data-raw/henday.R`.
+
+`data-raw/epsb_school_capacity.R` builds the school snapshot from `get_epsb_school_capacity()`, which pulls EPSB's public ArcGIS layers (azimuth.epsb.ca) and also writes the full 2009-10 to 2035-36 series to `data-raw/epsb_school_capacity.geojson`. When EPSB publishes a new September count, bump `last_actual_year` and add a new `epsb_school_capacity_<year>` object rather than overwriting the old one.
 
 ### Column labelling convention
 
