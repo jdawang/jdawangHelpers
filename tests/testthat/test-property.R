@@ -48,9 +48,20 @@ test_that("legal_keys_long expands joined parcels and lot ranges", {
 })
 
 test_that("parse_edmonton_address strips unit prefixes and house-number letters", {
-  out <- parse_edmonton_address(c("10441 - 161 STREET NW", "UNIT 2, 9621G - 85 avenue nw", "no address"))
+  out <- parse_edmonton_address(c(
+    "10441 - 161 STREET NW",
+    "UNIT 2, 9621G - 85 avenue nw",
+    "no address"
+  ))
   expect_equal(out$house_number, c("10441", "9621", NA))
   expect_equal(out$street_name, c("161 STREET NW", "85 AVENUE NW", NA))
+})
+
+test_that("fix_edmonton_neighbourhood_name maps both Chappelle spellings", {
+  expect_equal(
+    fix_edmonton_neighbourhood_name(c("CHAPELLE AREA", "CHAPPELLE", "CHAPPELLE AREA")),
+    rep("CHAPPELLE AREA", 3)
+  )
 })
 
 test_that("fix_edmonton_neighbourhood_name maps known variants only", {
@@ -75,7 +86,14 @@ make_parcels <- function() {
     ),
     suite = c(NA, NA, NA, NA, "101", NA),
     house_number = c("100", "102", "200", "300", "300", "400"),
-    street_name = c("1 AVENUE NW", "1 AVENUE NW", "2 STREET NW", "3 STREET NW", "3 STREET NW", "4 STREET NW"),
+    street_name = c(
+      "1 AVENUE NW",
+      "1 AVENUE NW",
+      "2 STREET NW",
+      "3 STREET NW",
+      "3 STREET NW",
+      "4 STREET NW"
+    ),
     latitude = c(53.5000, 53.5010, 53.6000, 53.7000, 53.7000, 53.8000),
     longitude = rep(-113.5, 6),
     stringsAsFactors = FALSE
@@ -129,7 +147,12 @@ test_that("match_permits_to_parcels keeps rows, order and geometry", {
 })
 
 test_that("geo tier respects max_dist_m and address tier can be disabled", {
-  out <- match_permits_to_parcels(make_permits(), make_parcels(), max_dist_m = 1, address_fallback = FALSE)
+  out <- match_permits_to_parcels(
+    make_permits(),
+    make_parcels(),
+    max_dist_m = 1,
+    address_fallback = FALSE
+  )
   expect_true(is.na(out$account_number[3]))
   expect_true(is.na(out$account_number[4]))
 })
@@ -138,7 +161,8 @@ test_that("a lot range hitting two different parcels is not matched by legal key
   parcels <- data.frame(
     account_number = c("B1", "B2"),
     legal_description = c("Plan: P  Block: 1  Lot: 2", "Plan: P  Block: 1  Lot: 3"),
-    latitude = c(53.5, 53.6), longitude = c(-113.5, -113.5)
+    latitude = c(53.5, 53.6),
+    longitude = c(-113.5, -113.5)
   )
   permits <- sf::st_sf(
     legal_description = "Plan P Blk 1 Lots 2-3",
@@ -158,8 +182,14 @@ test_that("match_permits_to_parcels works on plain data frames and a custom id",
 })
 
 test_that("match_permits_to_parcels checks its inputs", {
-  expect_error(match_permits_to_parcels(data.frame(x = 1), make_parcels()), "legal_description")
-  expect_error(match_permits_to_parcels(make_permits(), make_parcels()[, -1]), "required columns")
+  expect_error(
+    match_permits_to_parcels(data.frame(x = 1), make_parcels()),
+    "legal_description"
+  )
+  expect_error(
+    match_permits_to_parcels(make_permits(), make_parcels()[, -1]),
+    "required columns"
+  )
 })
 
 # Fetching ---------------------------------------------------------------------
@@ -169,8 +199,16 @@ test_that("get_edmonton_property_information reuses its cache without credential
   cols <- c("account_number", "lot_size")
   tag <- substr(rlang::hash(list(sort(cols), NULL)), 1, 8)
   cached <- tibble::tibble(account_number = "1", lot_size = 500)
-  saveRDS(cached, file.path(dir, sprintf("edmonton_property_information_%s_2026-01-01.rds", tag)))
-  out <- get_edmonton_property_information(dir, columns = cols, key_id = "", key_secret = "")
+  saveRDS(
+    cached,
+    file.path(dir, sprintf("edmonton_property_information_%s_2026-01-01.rds", tag))
+  )
+  out <- get_edmonton_property_information(
+    dir,
+    columns = cols,
+    key_id = "",
+    key_secret = ""
+  )
   expect_equal(out$lot_size, 500)
 })
 
@@ -188,7 +226,9 @@ test_that("fetching without a cache and without credentials fails clearly", {
 
 test_that("coerce_property_columns parses floats and house numbers", {
   out <- coerce_property_columns(tibble::tibble(
-    house_number = c("9621.0", "12"), year_built = c("2014.0", NA), lot_size = "350.5"
+    house_number = c("9621.0", "12"),
+    year_built = c("2014.0", NA),
+    lot_size = "350.5"
   ))
   expect_equal(out$house_number, c("9621", "12"))
   expect_equal(out$year_built, c(2014, NA))

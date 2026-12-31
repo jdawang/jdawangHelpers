@@ -2,7 +2,7 @@
 #'
 #' Styles a GT table to coordinate with [theme_jd()]: white (or dark) body
 #' with brand-purple column labels and heading, neutral body text, and
-#' `"Source Sans Pro"` font. Row striping is on by default.
+#' `"Source Sans 3"` font. Row striping is on by default.
 #'
 #' @param data A `gt_tbl` object.
 #' @param mode One of `"light"` (default) or `"dark"`.
@@ -38,7 +38,7 @@ opt_stylize_jd <- function(data, mode = c("light", "dark"), add_row_striping = T
   }
 
   tbl <- data |>
-    gt::opt_table_font(font = gt::google_font("Source Sans Pro")) |>
+    gt::opt_table_font(font = gt::google_font("Source Sans 3")) |>
     gt::tab_options(
       # table background & outer borders
       table.background.color = paper,
