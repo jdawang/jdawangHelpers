@@ -7,7 +7,8 @@
   "WESTBROOK ESTATE" = "WESTBROOK ESTATES",
   "OLIVER" = "WÎHKWÊNTÔWIN",
   "MILLCREEK RAVINE NORTH" = "MILL CREEK RAVINE NORTH",
-  "CHAPELLE AREA" = "CHAPPELLE AREA"
+  "CHAPELLE AREA" = "CHAPPELLE AREA",
+  "CHAPPELLE" = "CHAPPELLE AREA"
 )
 
 #' Harmonise Edmonton neighbourhood names across City datasets
@@ -110,7 +111,12 @@ legal_keys_long <- function(x, max_range = 20L) {
     dplyr::mutate(legal = stringr::str_split(.data$legal, "\\s+/\\s+")) |>
     tidyr::unnest("legal")
   parsed <- parse_edmonton_legal(segments$legal)
-  segments <- dplyr::bind_cols(segments["row"], parsed["plan"], parsed["block"], parsed["lot"]) |>
+  segments <- dplyr::bind_cols(
+    segments["row"],
+    parsed["plan"],
+    parsed["block"],
+    parsed["lot"]
+  ) |>
     dplyr::filter(!is.na(.data$plan), !is.na(.data$block), !is.na(.data$lot))
 
   range <- stringr::str_match(segments$lot, "^([0-9]+)-([0-9]+)$")
@@ -118,12 +124,16 @@ legal_keys_long <- function(x, max_range = 20L) {
   hi <- suppressWarnings(as.integer(range[, 3]))
   is_range <- !is.na(lo) & !is.na(hi) & hi >= lo & (hi - lo) < max_range
   segments$lot <- purrr::map2(
-    segments$lot, seq_len(nrow(segments)),
+    segments$lot,
+    seq_len(nrow(segments)),
     \(l, i) if (is_range[i]) as.character(lo[i]:hi[i]) else l
   )
   segments |>
     tidyr::unnest("lot") |>
-    dplyr::transmute(row = .data$row, key = edmonton_legal_key(.data$plan, .data$block, .data$lot)) |>
+    dplyr::transmute(
+      row = .data$row,
+      key = edmonton_legal_key(.data$plan, .data$block, .data$lot)
+    ) |>
     dplyr::filter(!is.na(.data$key)) |>
     dplyr::distinct()
 }
@@ -187,19 +197,27 @@ parse_edmonton_address <- function(x) {
 #'   parcel attributes back on `parcel_id`.
 #' @export
 match_permits_to_parcels <- function(
-    permits,
-    parcels,
-    parcel_id = "account_number",
-    max_dist_m = 25,
-    address_fallback = TRUE) {
+  permits,
+  parcels,
+  parcel_id = "account_number",
+  max_dist_m = 25,
+  address_fallback = TRUE
+) {
   stopifnot(
-    "permits needs a legal_description column" = "legal_description" %in% names(permits),
-    "parcels is missing required columns" = all(c(parcel_id, "legal_description", "latitude", "longitude") %in% names(parcels))
+    "permits needs a legal_description column" = "legal_description" %in%
+      names(permits),
+    "parcels is missing required columns" = all(
+      c(parcel_id, "legal_description", "latitude", "longitude") %in% names(parcels)
+    )
   )
   n <- nrow(permits)
   parcels <- as.data.frame(sf::st_drop_geometry(parcels))
   parcels$.pid <- parcels[[parcel_id]]
-  has_suite <- if ("suite" %in% names(parcels)) !is.na(parcels$suite) else rep(FALSE, nrow(parcels))
+  has_suite <- if ("suite" %in% names(parcels)) {
+    !is.na(parcels$suite)
+  } else {
+    rep(FALSE, nrow(parcels))
+  }
 
   result <- tibble::tibble(
     .pid = rep(parcels$.pid[NA_integer_][1], n),
@@ -224,8 +242,14 @@ match_permits_to_parcels <- function(
 
   # Tier 2: nearest parcel within max_dist_m ----------------------------------------
   if (inherits(permits, "sf")) {
-    todo <- which(is.na(result$match_method) & !sf::st_is_empty(sf::st_geometry(permits)))
-    pts <- parcels[!has_suite & !is.na(parcels$latitude) & !is.na(parcels$longitude), , drop = FALSE]
+    todo <- which(
+      is.na(result$match_method) & !sf::st_is_empty(sf::st_geometry(permits))
+    )
+    pts <- parcels[
+      !has_suite & !is.na(parcels$latitude) & !is.na(parcels$longitude),
+      ,
+      drop = FALSE
+    ]
     if (length(todo) > 0 && nrow(pts) > 0) {
       crs_m <- 3776 # NAD83 / Alberta 3TM ref merid 114 W
       permit_pts <- sf::st_transform(sf::st_geometry(permits)[todo], crs_m)
@@ -234,7 +258,11 @@ match_permits_to_parcels <- function(
         crs_m
       )
       nearest <- sf::st_nearest_feature(permit_pts, parcel_pts)
-      dist_m <- as.numeric(sf::st_distance(permit_pts, sf::st_geometry(parcel_pts)[nearest], by_element = TRUE))
+      dist_m <- as.numeric(sf::st_distance(
+        permit_pts,
+        sf::st_geometry(parcel_pts)[nearest],
+        by_element = TRUE
+      ))
       ok <- dist_m <= max_dist_m
       result$.pid[todo[ok]] <- pts$.pid[nearest[ok]]
       result$match_method[todo[ok]] <- "geo"
@@ -243,8 +271,11 @@ match_permits_to_parcels <- function(
   }
 
   # Tier 3: civic address ---------------------------------------------------------
-  if (address_fallback && "address" %in% names(permits) &&
-      all(c("house_number", "street_name") %in% names(parcels))) {
+  if (
+    address_fallback &&
+      "address" %in% names(permits) &&
+      all(c("house_number", "street_name") %in% names(parcels))
+  ) {
     todo <- which(is.na(result$match_method))
     if (length(todo) > 0) {
       addr <- parse_edmonton_address(permits$address[todo]) |>
@@ -257,7 +288,11 @@ match_permits_to_parcels <- function(
         street_name = toupper(stringr::str_trim(parcels$street_name)),
         pid = parcels$.pid
       ) |>
-        dplyr::filter(!has_suite, !is.na(.data$house_number), !is.na(.data$street_name)) |>
+        dplyr::filter(
+          !has_suite,
+          !is.na(.data$house_number),
+          !is.na(.data$street_name)
+        ) |>
         dplyr::distinct(.data$house_number, .data$street_name, .keep_all = TRUE)
       hits <- addr |>
         dplyr::filter(!is.na(.data$house_number)) |>
@@ -276,7 +311,14 @@ match_permits_to_parcels <- function(
 # Fetching ---------------------------------------------------------------------
 
 # Page through a SODA3 query and return the combined tibble.
-fetch_soda3 <- function(view_id, select, where, key_id, key_secret, page_size = 50000L) {
+fetch_soda3 <- function(
+  view_id,
+  select,
+  where,
+  key_id,
+  key_secret,
+  page_size = 50000L
+) {
   if (!nzchar(key_id) || !nzchar(key_secret)) {
     stop(
       "Socrata credentials not found. ",
@@ -291,7 +333,10 @@ fetch_soda3 <- function(view_id, select, where, key_id, key_secret, page_size = 
   repeat {
     query <- trimws(sprintf(
       "SELECT %s %s ORDER BY :id LIMIT %d OFFSET %d",
-      paste(select, collapse = ", "), where_clause, page_size, offset
+      paste(select, collapse = ", "),
+      where_clause,
+      page_size,
+      offset
     ))
     resp <- httr2::request(base_url) |>
       httr2::req_auth_basic(key_id, key_secret) |>
@@ -303,7 +348,9 @@ fetch_soda3 <- function(view_id, select, where, key_id, key_secret, page_size = 
     # Drop Socrata system columns (:id, :version, :@computed_region_*).
     page <- page[, !startsWith(names(page), ":"), drop = FALSE]
     pages <- c(pages, list(page))
-    if (nrow(page) < page_size) break
+    if (nrow(page) < page_size) {
+      break
+    }
     offset <- offset + page_size
   }
   dplyr::bind_rows(pages)
@@ -317,14 +364,21 @@ coerce_property_columns <- function(df) {
     df,
     dplyr::across(
       dplyr::any_of(c(
-        "year_built", "latitude", "longitude", "lot_size", "total_gross_area",
-        "assessed_value", "assessment_year"
+        "year_built",
+        "latitude",
+        "longitude",
+        "lot_size",
+        "total_gross_area",
+        "assessed_value",
+        "assessment_year"
       )),
       \(v) suppressWarnings(as.numeric(v))
     )
   )
   if ("house_number" %in% names(df)) {
-    df$house_number <- as.character(suppressWarnings(as.integer(as.numeric(df$house_number))))
+    df$house_number <- as.character(suppressWarnings(as.integer(as.numeric(
+      df$house_number
+    ))))
   }
   df
 }
@@ -351,16 +405,26 @@ coerce_property_columns <- function(df) {
 #'   `attr(, "cache_file")`.
 #' @export
 get_edmonton_property_information <- function(
-    cache_dir,
-    columns = c(
-      "account_number", "suite", "house_number", "street_name",
-      "legal_description", "zoning", "lot_size", "total_gross_area",
-      "year_built", "neighbourhood", "latitude", "longitude"
-    ),
-    where = NULL,
-    refresh = FALSE,
-    key_id = Sys.getenv("SOCRATA_KEY_ID"),
-    key_secret = Sys.getenv("SOCRATA_KEY_SECRET")) {
+  cache_dir,
+  columns = c(
+    "account_number",
+    "suite",
+    "house_number",
+    "street_name",
+    "legal_description",
+    "zoning",
+    "lot_size",
+    "total_gross_area",
+    "year_built",
+    "neighbourhood",
+    "latitude",
+    "longitude"
+  ),
+  where = NULL,
+  refresh = FALSE,
+  key_id = Sys.getenv("SOCRATA_KEY_ID"),
+  key_secret = Sys.getenv("SOCRATA_KEY_SECRET")
+) {
   tag <- substr(rlang::hash(list(sort(columns), where)), 1, 8)
   pattern <- sprintf("^edmonton_property_information_%s_.*\\.rds$", tag)
   cached <- sort(list.files(cache_dir, pattern, full.names = TRUE))
@@ -372,7 +436,10 @@ get_edmonton_property_information <- function(
   out <- fetch_soda3("dkk9-cj3x", columns, where, key_id, key_secret) |>
     coerce_property_columns()
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-  file <- file.path(cache_dir, sprintf("edmonton_property_information_%s_%s.rds", tag, Sys.Date()))
+  file <- file.path(
+    cache_dir,
+    sprintf("edmonton_property_information_%s_%s.rds", tag, Sys.Date())
+  )
   saveRDS(out, file)
   attr(out, "cache_file") <- file
   out
@@ -394,25 +461,42 @@ get_edmonton_property_information <- function(
 #'   [get_edmonton_property_information()].
 #' @export
 get_edmonton_assessment_history <- function(
-    cache_dir,
-    years,
-    columns = c(
-      "account_number", "assessment_year", "suite", "house_number",
-      "street_name", "legal_description", "zoning", "lot_size", "year_built",
-      "neighbourhood_name", "assessed_value", "latitude", "longitude"
-    ),
-    refresh = FALSE,
-    key_id = Sys.getenv("SOCRATA_KEY_ID"),
-    key_secret = Sys.getenv("SOCRATA_KEY_SECRET")) {
+  cache_dir,
+  years,
+  columns = c(
+    "account_number",
+    "assessment_year",
+    "suite",
+    "house_number",
+    "street_name",
+    "legal_description",
+    "zoning",
+    "lot_size",
+    "year_built",
+    "neighbourhood_name",
+    "assessed_value",
+    "latitude",
+    "longitude"
+  ),
+  refresh = FALSE,
+  key_id = Sys.getenv("SOCRATA_KEY_ID"),
+  key_secret = Sys.getenv("SOCRATA_KEY_SECRET")
+) {
   tag <- substr(rlang::hash(sort(columns)), 1, 8)
   one_year <- function(year) {
-    file <- file.path(cache_dir, sprintf("edmonton_assessment_history_%s_%d.rds", tag, year))
+    file <- file.path(
+      cache_dir,
+      sprintf("edmonton_assessment_history_%s_%d.rds", tag, year)
+    )
     if (!refresh && file.exists(file)) {
       return(readRDS(file))
     }
     out <- fetch_soda3(
-      "qi6a-xuwt", columns, sprintf("assessment_year = %d", as.integer(year)),
-      key_id, key_secret
+      "qi6a-xuwt",
+      columns,
+      sprintf("assessment_year = %d", as.integer(year)),
+      key_id,
+      key_secret
     ) |>
       coerce_property_columns()
     dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)

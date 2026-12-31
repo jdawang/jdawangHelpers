@@ -15,14 +15,14 @@ JD_BORDER_LIGHT <- "#c4a0be"
 #' brand purple (`#663f5f`) in light mode.
 #'
 #' @param mode One of `"dark"` (default) or `"light"`.
-#' @param base_family Base font family. Defaults to `"Source Sans Pro"` to
+#' @param base_family Base font family. Defaults to `"Source Sans 3"` to
 #'   match the jacobdawang.com website font.
 #' @param ... Arguments passed to the underlying base theme
 #'   ([ggplot2::theme_dark()] or [ggplot2::theme_light()]).
 #'
 #' @return A [ggplot2::theme()] object.
 #' @export
-theme_jd <- function(mode = c("dark", "light"), base_family = "Source Sans Pro", ...) {
+theme_jd <- function(mode = c("dark", "light"), base_family = "Source Sans 3", ...) {
   mode <- match.arg(mode)
 
   if (mode == "dark") {

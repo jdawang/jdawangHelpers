@@ -20,7 +20,7 @@ A \code{gt_tbl} object.
 \description{
 Styles a GT table to coordinate with \code{\link[=theme_jd]{theme_jd()}}: white (or dark) body
 with brand-purple column labels and heading, neutral body text, and
-\code{"Source Sans Pro"} font. Row striping is on by default.
+\code{"Source Sans 3"} font. Row striping is on by default.
 }
 \examples{
 gt::gt(head(mtcars[, 1:4])) |>

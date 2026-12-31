@@ -4,12 +4,12 @@
 \alias{theme_jd}
 \title{Jacob Dawang's base ggplot2 theme}
 \usage{
-theme_jd(mode = c("dark", "light"), base_family = "Source Sans Pro", ...)
+theme_jd(mode = c("dark", "light"), base_family = "Source Sans 3", ...)
 }
 \arguments{
 \item{mode}{One of \code{"dark"} (default) or \code{"light"}.}
 
-\item{base_family}{Base font family. Defaults to \code{"Source Sans Pro"} to
+\item{base_family}{Base font family. Defaults to \code{"Source Sans 3"} to
 match the jacobdawang.com website font.}
 
 \item{...}{Arguments passed to the underlying base theme
